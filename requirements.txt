@@ -1,0 +1,11 @@
+torch
+transformers
+datasets
+accelerate
+peft
+huggingface_hub
+scikit-learn
+numpy
+matplotlib
+pyyaml
+tqdm
