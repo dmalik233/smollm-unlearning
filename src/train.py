@@ -7,10 +7,10 @@ from transformers import get_cosine_schedule_with_warmup
 from data import load_tofu, pad_batch
 from utils import base_model, hf_repo, set_seed, get_device, load_tokenizer, load_model, save_model
 
-epochs = 5
-lr = 5e-5
-batch_size = 16
-grad_acc = 2
+epochs = 10
+lr = 1e-4
+batch_size = 4
+grad_acc = 8
 decay=0.01
 
 def train(split, device):
