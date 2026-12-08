@@ -9,8 +9,8 @@ from utils import base_model, hf_repo, set_seed, get_device, load_tokenizer, loa
 
 epochs = 5
 lr = 5e-5
-batch_size = 4
-grad_acc = 8
+batch_size = 16
+grad_acc = 2
 decay=0.01
 
 def train(split, device):
