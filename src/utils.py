@@ -28,7 +28,7 @@ def load_tokenizer():
         tokenizer.pad_token = tokenizer.eos_token
     return tokenizer
 
-def load_model(path, device, branch="main", dtype=torch.bfloat16):
+def load_model(path, device, branch="main", dtype=torch.float32):
     model = AutoModelForCausalLM.from_pretrained(path, revision=branch, dtype=dtype)
     return model.to(device)
 
@@ -36,5 +36,5 @@ def save_model(model, branch):
     api = HfApi()
     api.create_branch(hf_repo, branch=branch, exist_ok=True)
 
-    model = model.to(device="cpu", dtype=torch.bfloat16)
+    model = model.to(device="cpu")
     model.push_to_hub(hf_repo, revision=branch, commit_message="upload checkpoint")

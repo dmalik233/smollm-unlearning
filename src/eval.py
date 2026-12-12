@@ -70,7 +70,7 @@ if __name__ == "__main__":
     for name in models:
         path = base_model if name == "base" else hf_repo
         branch = "main" if name == "base" else name
-        model = load_model(path, device, branch=branch, dtype=torch.bfloat16).eval()
+        model = load_model(path, device, branch=branch, dtype=torch.float32).eval()
 
         print(f"\n-- {name} --")
         with torch.no_grad():
