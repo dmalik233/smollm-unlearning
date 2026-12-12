@@ -29,7 +29,7 @@ def train(split, device):
         samples, 
         batch_size=batch_size, 
         shuffle=True, 
-        collate_fn = lambda b: pad_batch(b, tokenizer.pad_token_id)
+        collate_fn = lambda b: pad_batch(b)
     )
     
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=decay)

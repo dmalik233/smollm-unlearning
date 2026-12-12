@@ -1,7 +1,8 @@
 import torch
 from datasets import load_dataset
-from utils import dataset_path
+from utils import dataset_path, load_tokenizer
 
+pad_id = load_tokenizer().pad_token_id
 
 def load_tofu(split, tokenizer):
     raw = load_dataset(dataset_path, split, split="train")
@@ -22,7 +23,7 @@ def load_tofu(split, tokenizer):
 
     return samples
 
-def pad_batch(batch, pad_id):
+def pad_batch(batch):
     max_len = max(len(ids) for ids, _ in batch)
     input_ids, mask, labels = [], [], []
 
@@ -37,7 +38,6 @@ def pad_batch(batch, pad_id):
         "attention_mask": torch.tensor(mask),
         "labels": torch.tensor(labels),
     }
-
 
 if __name__ == "__main__":
     from utils import load_tokenizer
