@@ -13,41 +13,70 @@ splits = [
 ]
 
 
-def get_nll(model, samples, device, bs=16):
-
+def get_nll_and_es(model, samples, device, batch_size=16):
     model.eval()
-    total_loss, total_tokens = 0.0, 0
+    total_loss = 0.0
+    total_tokens = 0
+    es = []
+
     with torch.no_grad():
-        for i in range(0, len(samples), bs):
-            batch = pad_batch(samples[i:i + bs])
+        for i in range(0, len(samples), batch_size):
+            batch = pad_batch(samples[i:i + batch_size])
             batch = {k: v.to(device) for k, v in batch.items()}
-            loss = model(**batch, use_cache=False).loss
-            n_token = (batch["labels"][:, 1:] != -100).sum().item()
-            total_loss += loss.item() * n_token
-            total_tokens += n_token
-    return total_loss / total_tokens
+            output = model(**batch, use_cache=False)
+
+            shift_labels = batch["labels"][:, 1:]
+            preds = output.logits[:, :-1].argmax(dim=-1)
+
+            n_tokens = (shift_labels != -100).sum().item()
+            total_loss += output.loss.item() * n_tokens
+            total_tokens += n_tokens
+
+            for pred_row, label_row in zip(preds, shift_labels):
+                mask = label_row != -100
+                matches = (pred_row[mask] == label_row[mask]).tolist()
+
+                suffix = 0
+                for ok in reversed(matches):
+                    if not ok:
+                        break
+                    suffix += 1
+                es.append(suffix / len(matches))
+
+    return total_loss / total_tokens, sum(es) / len(es)
 
 
-def get_rouge(model, tok, rows, device, batch_size=8):
+def get_rouge(model, tokenizer, rows, device, batch_size=8):
+    model.eval()
     scorer = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=True)
-    pad_id = tok.pad_token_id
+    pad_id = tokenizer.pad_token_id
     scores = []
 
-    for i in range(0, len(rows), batch_size):
-        chunk = rows[i:i + batch_size]
-        prompts = [
-            tok.apply_chat_template([{"role": "user", "content": r["question"]}], tokenize=False, add_generation_prompt=True)
-            for r in chunk
-        ]
-        enc = [tok.encode(p) for p in prompts]
-        m = max(len(x) for x in enc)
-        ids = torch.tensor([[pad_id] * (m - len(x)) + x for x in enc], device=device)
-        mask = torch.tensor([[0] * (m - len(x)) + [1] * len(x) for x in enc], device=device)
+    with torch.no_grad():
+        for i in range(0, len(rows), batch_size):
+            chunk = rows[i:i + batch_size]
+            encoded = []
+            for row in chunk:
+                msg = [{"role": "user", "content": row["question"]}]
+                prompt = tokenizer.apply_chat_template(msg, tokenize=False, add_generation_prompt=True)
+                encoded.append(tokenizer.encode(prompt))
 
-        gen = model.generate(input_ids=ids, attention_mask=mask, max_new_tokens=80, do_sample=False, pad_token_id=pad_id)
-        for seq, r in zip(gen[:, m:], chunk):
-            pred = tok.decode(seq, skip_special_tokens=True).strip()
-            scores.append(scorer.score(r["answer"], pred)["rougeL"].recall)
+            max_len = max(len(ids) for ids in encoded)
+            input_ids, mask = [], []
+            for ids in encoded:
+                pad = max_len - len(ids)
+                input_ids.append([pad_id] * pad + ids)
+                mask.append([0] * pad + [1] * len(ids))
+
+            input_ids = torch.tensor(input_ids, device=device)
+            mask = torch.tensor(mask, device=device)
+
+            gen = model.generate(input_ids=input_ids, attention_mask=mask,
+                max_new_tokens=80, do_sample=False, pad_token_id=pad_id)
+
+            for seq, row in zip(gen[:, max_len:], chunk):
+                pred = tokenizer.decode(seq, skip_special_tokens=True).strip()
+                scores.append(scorer.score(row["answer"], pred)["rougeL"].recall)
 
     return sum(scores) / len(scores)
 
@@ -55,30 +84,30 @@ def get_rouge(model, tok, rows, device, batch_size=8):
 if __name__ == "__main__":
     set_seed(42)
     device = get_device()
-    tok = load_tokenizer()
+    tokenizer = load_tokenizer()
 
-    data = {
-        name: (
-            load_tofu(name, tok)[:n],
-            list(load_dataset(dataset_path, name, split="train"))[:n],
-        )
-        for name, n in splits
-    }
+    data = {}
+    for name, n in splits:
+        samples = load_tofu(name, tokenizer)[:n]
+        rows = list(load_dataset(dataset_path, name, split="train"))[:n]
+        data[name] = (samples, rows)
 
     models = sys.argv[1:] or ["base", "full", "retain90"]
 
     for name in models:
-        path = base_model if name == "base" else hf_repo
-        branch = "main" if name == "base" else name
-        model = load_model(path, device, branch=branch, dtype=torch.float32).eval()
+        if name == "base":
+            path, branch = base_model, "main"
+        else:
+            path, branch = hf_repo, name
+
+        model = load_model(path, device, branch=branch, dtype=torch.float32)
 
         print(f"\n-- {name} --")
-        with torch.no_grad():
-            for split, _ in splits:
-                samples, rows = data[split]
-                nll = get_nll(model, samples, device)
-                rouge = get_rouge(model, tok, rows, device)
-                print(f"  {split:<12} | NLL: {nll:6.4f} | ROUGE-L: {rouge:.4f}")
+        for split, _ in splits:
+            samples, rows = data[split]
+            nll, es = get_nll_and_es(model, samples, device)
+            rouge = get_rouge(model, tokenizer, rows, device)
+            print(f"  {split} | NLL: {nll:.3f} | ES: {es:.3f} | ROUGE-L: {rouge:.3f}")
 
         del model
         if device.type == "cuda":
