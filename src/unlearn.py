@@ -7,7 +7,7 @@ from data import load_tofu, pad_batch
 from utils import hf_repo, set_seed, get_device, load_tokenizer, load_model, save_model
 
 
-stop_nll = 3.4
+stop_nll = 3.6
 
 def nll(model, samples, pad_id, device, bs=16):
     '''
@@ -344,7 +344,9 @@ if __name__ == "__main__":
     retain_eval = retain_no_eos[::10]
     retain_data = load_tofu("retain90", tokenizer, include_eos=True)
 
-    runs = sys.argv[1:] or ["gradasc", "satga", "fisher", "random"]
+    args = sys.argv[1:]
+    no_save = "--no_save" in args
+    runs = [a for a in args if a != "--no_save"] or ["gradasc", "satga", "fisher", "random"]
 
     for name in runs:
         print(f"\n-- {name} --")
@@ -362,7 +364,9 @@ if __name__ == "__main__":
         else:
             raise ValueError(f"Unknown run: {name}")
 
-        save_model(model, name)
+        if not no_save:
+            save_model(model, name)
+
         del model
         if device.type == "cuda":
             torch.cuda.empty_cache()
