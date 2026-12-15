@@ -1,5 +1,5 @@
 import torch
-import argparse
+import sys
 import math
 from torch.utils.data import DataLoader
 from transformers import get_cosine_schedule_with_warmup
@@ -18,19 +18,17 @@ def train(split, device):
     set_seed(42)
 
     tokenizer = load_tokenizer()
-    samples = load_tofu(split, tokenizer)
+    pad_id = tokenizer.pad_token_id
+    samples = load_tofu(split, tokenizer, include_eos=True)
     print(f"Loaded {len(samples)} samples of {split}.")
     
     print("Loading model")
     model = load_model(base_model, device, dtype=torch.float32)
-    print(f"dtype: {model.dtype} | trainable params: {sum(p.numel() for p in model.parameters() if p.requires_grad):,}")
+    params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f"dtype: {model.dtype} | trainable params: {params:,}")
 
-    loader = DataLoader(
-        samples, 
-        batch_size=batch_size, 
-        shuffle=True, 
-        collate_fn = lambda b: pad_batch(b)
-    )
+    loader = DataLoader(samples, batch_size=batch_size, 
+        shuffle=True, collate_fn = lambda b: pad_batch(b, pad_id))
     
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=decay)
     total_steps = math.ceil(len(loader)/grad_acc) * epochs
@@ -68,17 +66,14 @@ def train(split, device):
     print(f"Saving model to {hf_repo} on branch {split}")
     save_model(model, branch=split)
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--split",
-        type=str,
-        default="full",
-        choices=["full", "retain90"],
-        help="full- finetune on full TOFU, retain90- finetune on 90% of TOFU",
-    )
-    args = parser.parse_args()
+    del model, optimizer, scheduler
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
 
+if __name__ == "__main__":
     device = get_device()
     print(f"Using device: {device}")
-    train(args.split, device)
+
+    splits = sys.argv[1:] or ["full", "retain90"]
+    for split in splits:
+        train(split, device)
