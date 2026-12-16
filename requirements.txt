@@ -1,11 +1,8 @@
 torch
 transformers
 datasets
-accelerate
-peft
 huggingface_hub
+rouge-score
 scikit-learn
 numpy
 matplotlib
-pyyaml
-tqdm
