@@ -47,7 +47,9 @@ Reaches `stop_nll = 3.6` at **Step 170** (`forget10` NLL `3.621` | `retain90` NL
 ### B. Confidence-Saturated Gradient Ascent / WGA (`satga`)
 Replaces uniform token ascent with detached probability-weighted cross-entropy (*Wang et al., ICLR 2025*), damping each forget token's ascent gradient by its current probability $p_t^\beta$ ($\alpha = 1.0, \beta = 1.0$):
 
-$$\mathcal{L}_f(\theta) = -\frac{1}{|M|} \sum_{t \in M} \operatorname{sg}\!\left(p_\theta(x_t \mid x_{<t})^\beta\right) \left(-\log p_\theta(x_t \mid x_{<t})\right)$$
+$$
+\mathcal{L}_f(\theta) = -\frac{1}{|M|} \sum_{t \in M} \mathrm{sg}\!\left(p_\theta(x_t \mid x_{<t})^\beta\right) \left(-\log p_\theta(x_t \mid x_{<t})\right)
+$$
 
 When a token is strongly memorized ($p_t \approx 1$), $p_t^\beta \approx 1$ applies full ascent; once $p_t$ drops, $p_t^\beta \to 0$ automatically halts further suppression. This method reaches `stop_nll = 3.6` at Step 130 (`forget10` NLL `3.681` | `retain90` NLL `0.036`).
 
