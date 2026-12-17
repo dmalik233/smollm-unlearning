@@ -214,5 +214,3 @@ python3 relearn.py
 4. **Calibrated Membership Inference:** Carlini, N. et al. (2021). *Extracting Training Data from Large Language Models* (USENIX Security); Shi, W. et al. (2024). *Min-K%* (ICLR); Zhang, J. et al. (2025). *Min-K%++* (ICLR).
 
 5. **Cross-Fact & Benign Relearning Audits:** Deeb, A., & Roger, F. (2025). *Do Unlearning Methods Remove Information from Language Model Weights?* (ICLR); Hu, S. et al. (2025). *Jogging the Memory of Unlearned LLMs via Benign Relearning* (ICLR).
-
-6. **Feature Recovery Under Adaptation:** Dolgova, P., Sanyal, A., & Stich, S. U. (2026). *Do Unlearning Algorithms Learn the Right Features?* arXiv:2611.06681.
